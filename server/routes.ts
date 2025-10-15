@@ -143,15 +143,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         items: [{
           price_data: {
             currency: 'usd',
+            unit_amount: 4900, // $49 in cents
+            recurring: {
+              interval: 'month',
+            },
             product_data: {
               name: 'Elite Stock Picks Premium',
               description: 'Monthly subscription to premium stock picks and analysis',
             },
-            recurring: {
-              interval: 'month',
-            },
-            unit_amount: 4900, // $49 in cents
-          },
+          } as any,
         }],
         payment_behavior: 'default_incomplete',
         payment_settings: { save_default_payment_method: 'on_subscription' },
