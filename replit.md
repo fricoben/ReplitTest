@@ -74,8 +74,35 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 - `npm run dev` - Start development server
 - `npm run db:push` - Push schema changes to database
 
+## Security Notes
+
+### ⚠️ Production Requirements
+The current implementation requires these security enhancements before production deployment:
+
+1. **Stripe Webhook Signature Verification** (CRITICAL)
+   - Current state: Webhook endpoint accepts events without signature verification
+   - Required: Implement `stripe.webhooks.constructEvent()` with webhook secret
+   - Location: `server/routes.ts` - `/api/stripe/webhook` endpoint
+   - Without this, subscription status can be manipulated
+
+2. **Webhook Secret Configuration**
+   - Add `STRIPE_WEBHOOK_SECRET` environment variable
+   - Configure in Stripe Dashboard → Webhooks → Add endpoint
+   - Use in production: `stripe.webhooks.constructEvent(rawBody, signature, webhookSecret)`
+
+3. **Subscription Verification**
+   - Always refetch subscription from Stripe API before updating local status
+   - Never trust inbound webhook payload fields without verification
+
+### Development vs Production
+- **Development**: Admin seed endpoint available at `/api/admin/portfolio/seed`
+- **Production**: Seed endpoint disabled (NODE_ENV check)
+- **Testing**: Use Stripe test mode keys for development
+
 ## Recent Changes (October 15, 2025)
 - Initial project setup with full authentication system
-- Implemented Stripe subscription integration
+- Implemented Stripe subscription integration with webhook handling
 - Created portfolio dashboard with performance charts
 - Added comprehensive design system with light/dark modes
+- Security hardening: Removed payment bypass endpoints, protected admin routes
+- Database schema includes Stripe subscription tracking

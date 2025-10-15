@@ -42,22 +42,16 @@ function SubscribeForm() {
       });
       setIsProcessing(false);
     } else if (paymentIntent && paymentIntent.status === 'succeeded') {
-      // Activate subscription on backend
-      try {
-        await apiRequest("POST", "/api/subscription/activate", {});
-        toast({
-          title: "Payment Successful",
-          description: "You are now subscribed!",
-        });
-        setLocation("/dashboard");
-      } catch {
-        toast({
-          title: "Error",
-          description: "Payment succeeded but could not activate subscription. Please contact support.",
-          variant: "destructive",
-        });
-        setIsProcessing(false);
-      }
+      // Payment succeeded - subscription will be activated by Stripe webhook
+      toast({
+        title: "Payment Successful",
+        description: "Your subscription is being activated...",
+      });
+      
+      // Wait a moment for webhook to process, then redirect
+      setTimeout(() => {
+        window.location.href = "/dashboard"; // Force reload to get updated session
+      }, 1500);
     }
   };
 

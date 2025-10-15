@@ -1,37 +1,9 @@
-import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle2, Lock, TrendingUp, Shield } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
 
 export default function Paywall() {
-  const [, setLocation] = useLocation();
-  const { toast } = useToast();
-  const [isActivating, setIsActivating] = useState(false);
-
-  // Demo mode: Skip payment for testing
-  const handleTestActivation = async () => {
-    setIsActivating(true);
-    try {
-      await apiRequest("POST", "/api/subscription/activate", {});
-      toast({
-        title: "Subscription Activated",
-        description: "Demo mode - subscription activated without payment",
-      });
-      window.location.href = "/dashboard"; // Force reload to refresh user session
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Could not activate subscription",
-        variant: "destructive",
-      });
-    } finally {
-      setIsActivating(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
       <div className="max-w-4xl mx-auto px-4 py-16">
@@ -114,20 +86,6 @@ export default function Paywall() {
                   Subscribe Now
                 </Button>
               </Link>
-              
-              <div className="mt-4 pt-4 border-t">
-                <p className="text-xs text-muted-foreground mb-2">Testing mode:</p>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="w-full" 
-                  onClick={handleTestActivation}
-                  disabled={isActivating}
-                  data-testid="button-test-activate"
-                >
-                  {isActivating ? "Activating..." : "Activate Demo Access (Skip Payment)"}
-                </Button>
-              </div>
             </div>
           </CardContent>
         </Card>

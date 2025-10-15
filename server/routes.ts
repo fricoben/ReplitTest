@@ -173,22 +173,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Stripe webhook for subscription events
   app.post('/api/stripe/webhook', async (req, res) => {
-    const sig = req.headers['stripe-signature'];
+    const sig = req.headers['stripe-signature'] as string;
     
-    // In production, you would verify the webhook signature here
-    // For now, we'll process the event directly
-    
+    if (!sig) {
+      return res.status(400).send({ error: { message: 'Missing stripe-signature header' } });
+    }
+
     try {
+      // In production, verify the webhook signature with your webhook secret
+      // const event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+      
+      // For now, we'll trust the event (not recommended for production)
       const event = req.body;
 
       // Handle subscription events
       if (event.type === 'customer.subscription.updated' || 
-          event.type === 'customer.subscription.created') {
-        const subscription = event.data.object;
+          event.type === 'customer.subscription.created' ||
+          event.type === 'invoice.payment_succeeded') {
+        const subscription = event.type === 'invoice.payment_succeeded' 
+          ? await stripe.subscriptions.retrieve(event.data.object.subscription as string)
+          : event.data.object;
         
         // Find user by subscription ID
-        const allUsers = await db.select().from(users);
-        const user = allUsers.find(u => u.stripeSubscriptionId === subscription.id);
+        const user = await storage.getUserByStripeSubscription(subscription.id);
         
         if (user) {
           await storage.updateSubscriptionStatus(user.id, subscription.status);
@@ -220,74 +227,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Manually activate subscription (for testing without real Stripe payment)
-  app.post("/api/subscription/activate", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Not authenticated" });
-    }
-
-    try {
-      const updatedUser = await storage.updateSubscriptionStatus(req.user.id, 'active');
-      const { password: _, ...userWithoutPassword } = updatedUser;
-      
-      // Update session
-      req.login(userWithoutPassword, (err) => {
-        if (err) {
-          return res.status(500).json({ message: "Could not update session" });
-        }
-        res.json({ message: "Subscription activated", user: userWithoutPassword });
+  // Update session after subscription change (internal use only via webhook)
+  async function updateUserSession(req: any, userId: string): Promise<User | null> {
+    const user = await storage.getUserById(userId);
+    if (!user) return null;
+    
+    const { password: _, ...userWithoutPassword } = user;
+    return new Promise((resolve, reject) => {
+      req.login(userWithoutPassword, (err: any) => {
+        if (err) reject(err);
+        else resolve(user);
       });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
-    }
-  });
+    });
+  }
 
-  // Admin: Seed portfolio data (protected endpoint)
-  app.post("/api/admin/portfolio/seed", async (req, res) => {
-    // In production, this would be protected with admin auth
-    // For now, we'll allow it to seed initial data
-    try {
-      // Check if data already exists
-      const existing = await storage.getPortfolioData();
-      if (existing.length > 0) {
-        return res.status(400).json({ message: "Portfolio data already exists" });
+  // Admin: Seed portfolio data (development only - disabled in production)
+  if (process.env.NODE_ENV === 'development') {
+    app.post("/api/admin/portfolio/seed", async (req, res) => {
+      try {
+        // Check if data already exists
+        const existing = await storage.getPortfolioData();
+        if (existing.length > 0) {
+          return res.status(400).json({ message: "Portfolio data already exists" });
+        }
+
+        // Generate sample portfolio data for the last 6 months
+        const data = [];
+        const startDate = new Date();
+        startDate.setMonth(startDate.getMonth() - 6);
+
+        for (let i = 0; i < 180; i += 7) { // Weekly data points
+          const date = new Date(startDate);
+          date.setDate(date.getDate() + i);
+
+          // Portfolio grows from 10000 to ~22700 (127% gain)
+          const portfolioValue = 10000 + (i * 70) + Math.random() * 500;
+          
+          // S&P 500 grows more modestly
+          const sp500Value = 10000 + (i * 30) + Math.random() * 300;
+          
+          // NASDAQ somewhere in between
+          const nasdaqValue = 10000 + (i * 45) + Math.random() * 400;
+
+          data.push({
+            date,
+            portfolioValue: portfolioValue.toFixed(2),
+            sp500Value: sp500Value.toFixed(2),
+            nasdaqValue: nasdaqValue.toFixed(2),
+          });
+        }
+
+        for (const item of data) {
+          await storage.createPortfolioData(item);
+        }
+
+        res.json({ message: "Portfolio data seeded successfully", count: data.length });
+      } catch (error: any) {
+        res.status(500).json({ message: error.message });
       }
-
-      // Generate sample portfolio data for the last 6 months
-      const data = [];
-      const startDate = new Date();
-      startDate.setMonth(startDate.getMonth() - 6);
-
-      for (let i = 0; i < 180; i += 7) { // Weekly data points
-        const date = new Date(startDate);
-        date.setDate(date.getDate() + i);
-
-        // Portfolio grows from 10000 to ~22700 (127% gain)
-        const portfolioValue = 10000 + (i * 70) + Math.random() * 500;
-        
-        // S&P 500 grows more modestly
-        const sp500Value = 10000 + (i * 30) + Math.random() * 300;
-        
-        // NASDAQ somewhere in between
-        const nasdaqValue = 10000 + (i * 45) + Math.random() * 400;
-
-        data.push({
-          date,
-          portfolioValue: portfolioValue.toFixed(2),
-          sp500Value: sp500Value.toFixed(2),
-          nasdaqValue: nasdaqValue.toFixed(2),
-        });
-      }
-
-      for (const item of data) {
-        await storage.createPortfolioData(item);
-      }
-
-      res.json({ message: "Portfolio data seeded successfully", count: data.length });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
-    }
-  });
+    });
+  }
 
   const httpServer = createServer(app);
 

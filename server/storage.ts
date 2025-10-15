@@ -63,6 +63,15 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getUserByStripeSubscription(subscriptionId: string): Promise<User | null> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.stripeSubscriptionId, subscriptionId))
+      .limit(1);
+    return user || null;
+  }
+
   async getPortfolioData(): Promise<PortfolioData[]> {
     return await db.select().from(portfolioData).orderBy(portfolioData.date);
   }
