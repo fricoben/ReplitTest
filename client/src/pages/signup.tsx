@@ -147,7 +147,7 @@ export default function Signup() {
                   type="submit"
                   className="w-full"
                   disabled={isLoading}
-                  data-testid="button-submit-signup"
+                  data-testid="button-signup"
                 >
                   {isLoading ? "Creating account..." : "Create Account"}
                 </Button>
