@@ -1,5 +1,5 @@
 // Storage implementation from javascript_database blueprint
-import { users, portfolioData, type User, type InsertUser, type PortfolioData, type InsertPortfolioData } from "@shared/schema";
+import { users, portfolioData, stockPositions, type User, type InsertUser, type PortfolioData, type InsertPortfolioData, type StockPosition, type InsertStockPosition } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -15,6 +15,11 @@ export interface IStorage {
   // Portfolio data methods
   getPortfolioData(): Promise<PortfolioData[]>;
   createPortfolioData(data: InsertPortfolioData): Promise<PortfolioData>;
+  
+  // Stock position methods
+  getStockPositions(): Promise<StockPosition[]>;
+  createStockPosition(data: InsertStockPosition): Promise<StockPosition>;
+  deleteAllStockPositions(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -91,6 +96,22 @@ export class DatabaseStorage implements IStorage {
       .values(data)
       .returning();
     return newData;
+  }
+
+  async getStockPositions(): Promise<StockPosition[]> {
+    return await db.select().from(stockPositions);
+  }
+
+  async createStockPosition(data: InsertStockPosition): Promise<StockPosition> {
+    const [position] = await db
+      .insert(stockPositions)
+      .values(data)
+      .returning();
+    return position;
+  }
+
+  async deleteAllStockPositions(): Promise<void> {
+    await db.delete(stockPositions);
   }
 }
 
