@@ -1,28 +1,104 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
-import { type User } from "@shared/schema";
+import { setupAuth, hashPassword } from "./auth";
+import passport from "passport";
+import { z } from "zod";
 
 // Initialize Stripe from javascript_stripe blueprint
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
 }
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2024-11-20.acacia",
+  apiVersion: "2025-09-30.clover",
 });
 
-export async function registerRoutes(app: Express): Promise<Server> {
-  // Setup Replit Auth (from javascript_log_in_with_replit blueprint)
-  await setupAuth(app);
+// Authentication middleware
+function isAuthenticated(req: Request, res: Response, next: NextFunction) {
+  if (req.isAuthenticated()) {
+    return next();
+  }
+  res.status(401).json({ message: "Unauthorized" });
+}
 
-  // Auth routes (from javascript_log_in_with_replit blueprint)
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup traditional email/password auth
+  setupAuth(app);
+
+  // Register endpoint
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      const { email, password } = z.object({
+        email: z.string().email(),
+        password: z.string().min(6),
+      }).parse(req.body);
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      // Hash password and create user
+      const passwordHash = await hashPassword(password);
+      const user = await storage.createUser({ email, passwordHash });
+
+      // Sanitize user before login
+      const { passwordHash: _, ...userWithoutPassword } = user;
+
+      // Log user in automatically after registration
+      req.login(userWithoutPassword, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Registration succeeded but login failed" });
+        }
+        res.json(userWithoutPassword);
+      });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid input", errors: error.errors });
+      }
+      res.status(500).json({ message: "Registration failed" });
+    }
+  });
+
+  // Login endpoint
+  app.post('/api/auth/login', (req, res, next) => {
+    passport.authenticate('local', (err: any, user: any, info: any) => {
+      if (err) {
+        return res.status(500).json({ message: "Login failed" });
+      }
+      if (!user) {
+        return res.status(401).json({ message: info?.message || "Invalid credentials" });
+      }
+      req.login(user, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Login failed" });
+        }
+        res.json(user);
+      });
+    })(req, res, next);
+  });
+
+  // Logout endpoint
+  app.post('/api/auth/logout', (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  // Get current user
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      res.json(user);
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const { passwordHash: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
@@ -31,7 +107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Stripe subscription route from javascript_stripe blueprint
   app.post('/api/get-or-create-subscription', isAuthenticated, async (req: any, res) => {
-    let user = await storage.getUser(req.user.claims.sub);
+    let user = await storage.getUser(req.user.id);
     
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -71,7 +147,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         customer = await stripe.customers.create({
           email: user.email,
-          name: user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.email,
+          name: user.email,
         });
       }
 
@@ -148,7 +224,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Portfolio data routes
   app.get("/api/portfolio", isAuthenticated, async (req: any, res) => {
-    const user = await storage.getUser(req.user.claims.sub);
+    const user = await storage.getUser(req.user.id);
     
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -169,7 +245,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Stock positions routes
   app.get("/api/stock-positions", isAuthenticated, async (req: any, res) => {
-    const user = await storage.getUser(req.user.claims.sub);
+    const user = await storage.getUser(req.user.id);
     
     if (!user) {
       return res.status(404).json({ message: "User not found" });

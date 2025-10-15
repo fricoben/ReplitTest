@@ -1,15 +1,15 @@
-// Storage implementation with Replit Auth support (from javascript_log_in_with_replit blueprint)
-import { users, portfolioData, stockPositions, type User, type UpsertUser, type PortfolioData, type InsertPortfolioData, type StockPosition, type InsertStockPosition } from "@shared/schema";
+// Storage implementation with email/password authentication
+import { users, portfolioData, stockPositions, type User, type InsertUser, type PortfolioData, type InsertPortfolioData, type StockPosition, type InsertStockPosition } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  // User methods - Required for Replit Auth (from javascript_log_in_with_replit blueprint)
+  // User methods
   getUser(id: string): Promise<User | undefined>;
-  upsertUser(user: UpsertUser): Promise<User>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(userData: InsertUser): Promise<User>;
   
   // Stripe user methods
-  getUserByEmail(email: string): Promise<User | undefined>;
   updateUserStripeInfo(userId: string, stripeCustomerId: string, stripeSubscriptionId: string): Promise<User>;
   updateSubscriptionStatus(userId: string, status: string): Promise<User>;
   getUserById(userId: string): Promise<User | null>;
@@ -26,30 +26,23 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  // User operations - Required for Replit Auth (from javascript_log_in_with_replit blueprint)
+  // User operations
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
-  }
-
-  async upsertUser(userData: UpsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(userData)
-      .onConflictDoUpdate({
-        target: users.id,
-        set: {
-          ...userData,
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
     return user;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.email, email));
     return user || undefined;
+  }
+
+  async createUser(userData: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .returning();
+    return user;
   }
 
   async updateUserStripeInfo(userId: string, stripeCustomerId: string, stripeSubscriptionId: string): Promise<User> {

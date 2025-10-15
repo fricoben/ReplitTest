@@ -3,37 +3,27 @@ import { Strategy as LocalStrategy } from "passport-local";
 import { type Express } from "express";
 import session from "express-session";
 import createMemoryStore from "memorystore";
-import { scrypt, randomBytes, timingSafeEqual } from "crypto";
-import { promisify } from "util";
+import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import type { User } from "@shared/schema";
 
-const scryptAsync = promisify(scrypt);
 const MemoryStore = createMemoryStore(session);
 
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString("hex");
-  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
-  return `${buf.toString("hex")}.${salt}`;
+export async function hashPassword(password: string): Promise<string> {
+  const saltRounds = 10;
+  return await bcrypt.hash(password, saltRounds);
 }
 
 async function comparePasswords(
-  storedPassword: string,
+  storedPasswordHash: string,
   suppliedPassword: string,
 ): Promise<boolean> {
-  const [hashedPassword, salt] = storedPassword.split(".");
-  const hashedPasswordBuf = Buffer.from(hashedPassword, "hex");
-  const suppliedPasswordBuf = (await scryptAsync(
-    suppliedPassword,
-    salt,
-    64,
-  )) as Buffer;
-  return timingSafeEqual(hashedPasswordBuf, suppliedPasswordBuf);
+  return await bcrypt.compare(suppliedPassword, storedPasswordHash);
 }
 
 declare global {
   namespace Express {
-    interface User extends Omit<import("@shared/schema").User, "password"> {}
+    interface User extends Omit<import("@shared/schema").User, "passwordHash"> {}
   }
 }
 
@@ -55,24 +45,30 @@ export function setupAuth(app: Express) {
   app.use(passport.session());
 
   passport.use(
-    new LocalStrategy(async (username, password, done) => {
-      try {
-        const user = await storage.getUserByUsername(username);
-        if (!user) {
-          return done(null, false, { message: "Incorrect username or password" });
-        }
+    new LocalStrategy(
+      {
+        usernameField: "email",
+        passwordField: "password",
+      },
+      async (email, password, done) => {
+        try {
+          const user = await storage.getUserByEmail(email);
+          if (!user) {
+            return done(null, false, { message: "Invalid email or password" });
+          }
 
-        const isMatch = await comparePasswords(user.password, password);
-        if (!isMatch) {
-          return done(null, false, { message: "Incorrect username or password" });
-        }
+          const isMatch = await comparePasswords(user.passwordHash, password);
+          if (!isMatch) {
+            return done(null, false, { message: "Invalid email or password" });
+          }
 
-        const { password: _, ...userWithoutPassword } = user;
-        return done(null, userWithoutPassword);
-      } catch (err) {
-        return done(err);
+          const { passwordHash: _, ...userWithoutPassword } = user;
+          return done(null, userWithoutPassword);
+        } catch (err) {
+          return done(err);
+        }
       }
-    })
+    )
   );
 
   passport.serializeUser((user, done) => {
@@ -85,7 +81,7 @@ export function setupAuth(app: Express) {
       if (!user) {
         return done(null, false);
       }
-      const { password: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       done(null, userWithoutPassword);
     } catch (err) {
       done(err);
