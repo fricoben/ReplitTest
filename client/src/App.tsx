@@ -27,6 +27,7 @@ function Router() {
       ) : (
         <>
           <Route path="/" component={Dashboard} />
+          <Route path="/dashboard" component={Dashboard} />
           <Route path="/paywall" component={Paywall} />
           <Route path="/subscribe" component={Subscribe} />
         </>

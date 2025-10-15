@@ -6,6 +6,7 @@ import { TrendingUp, TrendingDown, BarChart3, LogOut, Lock } from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
@@ -27,6 +28,13 @@ export default function Dashboard() {
     window.location.href = "/api/logout";
   };
 
+  // Check subscription status and redirect if needed
+  useEffect(() => {
+    if (user && user.subscriptionStatus !== "active") {
+      setLocation("/paywall");
+    }
+  }, [user, setLocation]);
+
   if (userLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -46,7 +54,6 @@ export default function Dashboard() {
   const hasActiveSubscription = user.subscriptionStatus === "active";
 
   if (!hasActiveSubscription) {
-    setLocation("/paywall");
     return null;
   }
 
