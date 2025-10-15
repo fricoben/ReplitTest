@@ -241,6 +241,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }
 
+  // Stock positions routes
+  app.get("/api/stock-positions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    if (req.user.subscriptionStatus !== 'active') {
+      return res.status(403).json({ message: "Active subscription required" });
+    }
+
+    try {
+      const positions = await storage.getStockPositions();
+      res.json(positions);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: Seed stock positions (development only)
+  if (process.env.NODE_ENV === 'development') {
+    app.post("/api/admin/stock-positions/seed", async (req, res) => {
+      try {
+        // Delete existing positions
+        await storage.deleteAllStockPositions();
+
+        // Seed stock positions from CSV data
+        const positions = [
+          { stockName: "NVIDIA", ticker: "NVDA", shares: "50", avgEntryPrice: "850.00", currentPrice: "1130.00" },
+          { stockName: "Microsoft", ticker: "MSFT", shares: "30", avgEntryPrice: "420.00", currentPrice: "455.00" },
+          { stockName: "Alphabet", ticker: "GOOGL", shares: "40", avgEntryPrice: "135.00", currentPrice: "168.00" },
+          { stockName: "AMD", ticker: "AMD", shares: "80", avgEntryPrice: "165.00", currentPrice: "185.00" },
+          { stockName: "Palantir", ticker: "PLTR", shares: "200", avgEntryPrice: "22.00", currentPrice: "30.00" },
+        ];
+
+        for (const position of positions) {
+          await storage.createStockPosition(position);
+        }
+
+        res.json({ message: "Stock positions seeded successfully", count: positions.length });
+      } catch (error: any) {
+        res.status(500).json({ message: error.message });
+      }
+    });
+  }
+
   // Admin: Seed portfolio data (development only - disabled in production)
   if (process.env.NODE_ENV === 'development') {
     app.post("/api/admin/portfolio/seed", async (req, res) => {
