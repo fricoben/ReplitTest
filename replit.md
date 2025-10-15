@@ -12,7 +12,7 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 
 ## Key Features
 1. **Home Page**: Marketing page with stock performance stats, features, and pricing
-2. **Authentication**: Email/password signup and login with session management
+2. **Authentication**: Traditional email/password authentication using Passport.js (passport-local strategy) with bcrypt password hashing
 3. **Subscription Paywall**: Stripe integration for premium access
 4. **Dashboard**: Interactive portfolio chart comparing performance vs S&P 500 and NASDAQ
 5. **Stock Positions**: Detailed holdings display with portfolio summary and individual position cards
@@ -21,14 +21,12 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 ## Database Schema
 
 ### Users Table
-- `id` (UUID): Primary key
-- `username`: Unique username
-- `email`: Unique email
-- `password`: Hashed password
-- `stripeCustomerId`: Stripe customer ID
-- `stripeSubscriptionId`: Stripe subscription ID
-- `subscriptionStatus`: active/canceled/etc
-- `createdAt`: Timestamp
+- `id` (serial): Primary key
+- `email` (varchar, unique): User's email address
+- `passwordHash` (varchar): Bcrypt hashed password
+- `stripeCustomerId` (varchar): Stripe customer ID
+- `stripeSubscriptionId` (varchar): Stripe subscription ID
+- `subscriptionStatus` (varchar): active/canceled/null for new users
 
 ### Portfolio Data Table
 - `id` (serial): Primary key
@@ -48,10 +46,10 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 ## API Endpoints
 
 ### Authentication
-- `POST /api/auth/signup` - Create new user account
-- `POST /api/auth/login` - Login with credentials
+- `POST /api/auth/register` - Create new user account (email + password)
+- `POST /api/auth/login` - Login with credentials (email + password)
 - `POST /api/auth/logout` - Logout current user
-- `GET /api/auth/me` - Get current user
+- `GET /api/auth/user` - Get current authenticated user
 
 ### Stripe
 - `POST /api/get-or-create-subscription` - Create or retrieve Stripe subscription
@@ -79,9 +77,16 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 
 ## Environment Variables
 - `DATABASE_URL`: PostgreSQL connection string
-- `SESSION_SECRET`: Session encryption key
+- `SESSION_SECRET`: Session encryption key (for express-session)
 - `STRIPE_SECRET_KEY`: Stripe secret key
 - `VITE_STRIPE_PUBLIC_KEY`: Stripe public key (frontend)
+
+## Authentication Implementation
+- **Strategy**: Passport.js with passport-local strategy
+- **Password Hashing**: bcrypt (10 salt rounds)
+- **Session Management**: express-session with memorystore
+- **Security**: All user responses sanitize passwordHash before sending to client
+- **Frontend**: Credentials included in all requests for session cookie handling
 
 ## Development Commands
 - `npm run dev` - Start development server
@@ -125,3 +130,10 @@ The current implementation requires these security enhancements before productio
   - Portfolio summary cards showing Total Invested, Current Value, and Total Gain
   - Individual position cards with gain/loss calculations and proper formatting
   - Imported real portfolio data: NVDA, MSFT, GOOGL, AMD, PLTR ($78,100 total invested)
+- **Traditional Authentication Migration**: Replaced Replit Auth with email/password authentication
+  - Migrated to Passport.js passport-local strategy with bcrypt
+  - Updated database schema (removed Replit Auth fields, added passwordHash)
+  - Created login and signup pages with email/password forms
+  - Fixed security vulnerabilities (password hash sanitization)
+  - Fixed routing bugs (added /dashboard route, fixed setState during render)
+  - End-to-end authentication flow tested and verified
