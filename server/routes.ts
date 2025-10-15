@@ -4,7 +4,7 @@ import passport from "passport";
 import Stripe from "stripe";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
-import { insertUserSchema } from "@shared/schema";
+import { insertUserSchema, type User } from "@shared/schema";
 
 // Initialize Stripe from javascript_stripe blueprint
 if (!process.env.STRIPE_SECRET_KEY) {
