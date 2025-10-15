@@ -1,10 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import passport from "passport";
 import Stripe from "stripe";
 import { storage } from "./storage";
-import { setupAuth } from "./auth";
-import { insertUserSchema, type User } from "@shared/schema";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { type User } from "@shared/schema";
 
 // Initialize Stripe from javascript_stripe blueprint
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -15,89 +14,28 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  const { hashPassword } = setupAuth(app);
+  // Setup Replit Auth (from javascript_log_in_with_replit blueprint)
+  await setupAuth(app);
 
-  // Auth routes
-  app.post("/api/auth/signup", async (req, res, next) => {
+  // Auth routes (from javascript_log_in_with_replit blueprint)
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      const result = insertUserSchema.safeParse(req.body);
-      if (!result.success) {
-        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
-      }
-
-      const { username, email, password } = result.data;
-
-      // Check if user already exists
-      const existingUser = await storage.getUserByUsername(username);
-      if (existingUser) {
-        return res.status(400).json({ message: "Username already exists" });
-      }
-
-      const existingEmail = await storage.getUserByEmail(email);
-      if (existingEmail) {
-        return res.status(400).json({ message: "Email already exists" });
-      }
-
-      const hashedPassword = await hashPassword(password);
-      const user = await storage.createUser({
-        username,
-        email,
-        password: hashedPassword,
-      });
-
-      // Auto-login after signup
-      req.login(user, (err) => {
-        if (err) {
-          return next(err);
-        }
-        const { password: _, ...userWithoutPassword } = user;
-        return res.json(userWithoutPassword);
-      });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
     }
-  });
-
-  app.post("/api/auth/login", (req, res, next) => {
-    passport.authenticate("local", (err: any, user: Express.User, info: any) => {
-      if (err) {
-        return next(err);
-      }
-      if (!user) {
-        return res.status(401).json({ message: info?.message || "Login failed" });
-      }
-      req.login(user, (err) => {
-        if (err) {
-          return next(err);
-        }
-        return res.json(user);
-      });
-    })(req, res, next);
-  });
-
-  app.post("/api/auth/logout", (req, res) => {
-    req.logout((err) => {
-      if (err) {
-        return res.status(500).json({ message: "Logout failed" });
-      }
-      res.json({ message: "Logged out successfully" });
-    });
-  });
-
-  app.get("/api/auth/me", (req, res) => {
-    if (req.isAuthenticated()) {
-      return res.json(req.user);
-    }
-    res.status(401).json({ message: "Not authenticated" });
   });
 
   // Stripe subscription route from javascript_stripe blueprint
-  app.post('/api/get-or-create-subscription', async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.sendStatus(401);
+  app.post('/api/get-or-create-subscription', isAuthenticated, async (req: any, res) => {
+    let user = await storage.getUser(req.user.claims.sub);
+    
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
-
-    let user = req.user;
 
     // If user already has a subscription, retrieve it and sync status
     if (user.stripeSubscriptionId) {
@@ -133,7 +71,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         customer = await stripe.customers.create({
           email: user.email,
-          name: user.username,
+          name: user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.email,
         });
       }
 
@@ -209,13 +147,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Portfolio data routes
-  app.get("/api/portfolio", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Not authenticated" });
+  app.get("/api/portfolio", isAuthenticated, async (req: any, res) => {
+    const user = await storage.getUser(req.user.claims.sub);
+    
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
 
     // Check if user has active subscription
-    if (req.user.subscriptionStatus !== 'active') {
+    if (user.subscriptionStatus !== 'active') {
       return res.status(403).json({ message: "Active subscription required" });
     }
 
@@ -227,27 +167,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update session after subscription change (internal use only via webhook)
-  async function updateUserSession(req: any, userId: string): Promise<User | null> {
-    const user = await storage.getUserById(userId);
-    if (!user) return null;
-    
-    const { password: _, ...userWithoutPassword } = user;
-    return new Promise((resolve, reject) => {
-      req.login(userWithoutPassword, (err: any) => {
-        if (err) reject(err);
-        else resolve(user);
-      });
-    });
-  }
-
   // Stock positions routes
-  app.get("/api/stock-positions", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Not authenticated" });
+  app.get("/api/stock-positions", isAuthenticated, async (req: any, res) => {
+    const user = await storage.getUser(req.user.claims.sub);
+    
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
 
-    if (req.user.subscriptionStatus !== 'active') {
+    if (user.subscriptionStatus !== 'active') {
       return res.status(403).json({ message: "Active subscription required" });
     }
 

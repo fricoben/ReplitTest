@@ -5,17 +5,11 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { TrendingUp, TrendingDown, BarChart3, LogOut, Lock } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useLocation } from "wouter";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
-
-  // Fetch user data
-  const { data: user, isLoading: userLoading } = useQuery({
-    queryKey: ["/api/auth/me"],
-  });
+  const { user, isLoading: userLoading } = useAuth();
 
   // Fetch portfolio data
   const { data: portfolioData, isLoading: portfolioLoading } = useQuery({
@@ -29,21 +23,8 @@ export default function Dashboard() {
     enabled: !!user && user?.subscriptionStatus === "active",
   });
 
-  const handleLogout = async () => {
-    try {
-      await apiRequest("POST", "/api/auth/logout", {});
-      toast({
-        title: "Logged out",
-        description: "You have been successfully logged out",
-      });
-      setLocation("/");
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Could not log out",
-        variant: "destructive",
-      });
-    }
+  const handleLogout = () => {
+    window.location.href = "/api/logout";
   };
 
   if (userLoading) {
@@ -58,7 +39,6 @@ export default function Dashboard() {
   }
 
   if (!user) {
-    setLocation("/login");
     return null;
   }
 
@@ -92,9 +72,13 @@ export default function Dashboard() {
     NASDAQ: parseFloat(item.nasdaqValue),
   })) || [];
 
+  // Display name: firstName lastName, or email, or "User"
+  const displayName = user.firstName && user.lastName 
+    ? `${user.firstName} ${user.lastName}`
+    : user.email || "User";
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex justify-between items-center">
@@ -104,7 +88,7 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center gap-4">
               <span className="text-sm text-muted-foreground hidden sm:block">
-                Welcome, <span className="font-medium text-foreground" data-testid="text-username">{user.username}</span>
+                Welcome, <span className="font-medium text-foreground" data-testid="text-username">{displayName}</span>
               </span>
               <ThemeToggle />
               <Button variant="ghost" size="icon" onClick={handleLogout} data-testid="button-logout">
@@ -116,7 +100,6 @@ export default function Dashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -162,7 +145,6 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        {/* Portfolio Chart */}
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Portfolio Performance</CardTitle>
@@ -234,7 +216,6 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Stock Positions Section */}
         {stockPositions && stockPositions.length > 0 && (
           <div className="mt-8 space-y-6">
             <div className="flex items-center justify-between">
@@ -244,7 +225,6 @@ export default function Dashboard() {
               </span>
             </div>
 
-            {/* Portfolio Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -317,7 +297,6 @@ export default function Dashboard() {
               </Card>
             </div>
 
-            {/* Stock Positions List */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {stockPositions.map((position: any, index: number) => {
                 const invested = parseFloat(position.shares) * parseFloat(position.avgEntryPrice);
@@ -368,7 +347,6 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Subscription Status */}
         <Card className="mt-8 border-accent/20">
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex items-center gap-3">

@@ -1,16 +1,19 @@
-// Storage implementation from javascript_database blueprint
-import { users, portfolioData, stockPositions, type User, type InsertUser, type PortfolioData, type InsertPortfolioData, type StockPosition, type InsertStockPosition } from "@shared/schema";
+// Storage implementation with Replit Auth support (from javascript_log_in_with_replit blueprint)
+import { users, portfolioData, stockPositions, type User, type UpsertUser, type PortfolioData, type InsertPortfolioData, type StockPosition, type InsertStockPosition } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  // User methods
+  // User methods - Required for Replit Auth (from javascript_log_in_with_replit blueprint)
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
+  // Stripe user methods
   getUserByEmail(email: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
   updateUserStripeInfo(userId: string, stripeCustomerId: string, stripeSubscriptionId: string): Promise<User>;
   updateSubscriptionStatus(userId: string, status: string): Promise<User>;
+  getUserById(userId: string): Promise<User | null>;
+  getUserByStripeSubscription(subscriptionId: string): Promise<User | null>;
   
   // Portfolio data methods
   getPortfolioData(): Promise<PortfolioData[]>;
@@ -23,27 +26,30 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // User operations - Required for Replit Auth (from javascript_log_in_with_replit blueprint)
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user || undefined;
+    return user;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user || undefined;
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.email, email));
     return user || undefined;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(insertUser)
-      .returning();
-    return user;
   }
 
   async updateUserStripeInfo(userId: string, stripeCustomerId: string, stripeSubscriptionId: string): Promise<User> {
@@ -52,7 +58,6 @@ export class DatabaseStorage implements IStorage {
       .set({ 
         stripeCustomerId,
         stripeSubscriptionId,
-        // Don't set status to active here - let Stripe webhook handle it
       })
       .where(eq(users.id, userId))
       .returning();
