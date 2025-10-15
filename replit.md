@@ -15,7 +15,8 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 2. **Authentication**: Email/password signup and login with session management
 3. **Subscription Paywall**: Stripe integration for premium access
 4. **Dashboard**: Interactive portfolio chart comparing performance vs S&P 500 and NASDAQ
-5. **Theme Toggle**: Light/dark mode support
+5. **Stock Positions**: Detailed holdings display with portfolio summary and individual position cards
+6. **Theme Toggle**: Light/dark mode support
 
 ## Database Schema
 
@@ -36,6 +37,14 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 - `sp500Value`: S&P 500 benchmark value
 - `nasdaqValue`: NASDAQ benchmark value
 
+### Stock Positions Table
+- `id` (serial): Primary key
+- `stockName`: Company name (e.g., "NVIDIA Corporation")
+- `ticker`: Stock ticker symbol (e.g., "NVDA")
+- `shares`: Number of shares owned
+- `avgEntryPrice`: Average purchase price per share
+- `currentPrice`: Current market price per share
+
 ## API Endpoints
 
 ### Authentication
@@ -50,6 +59,10 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 ### Portfolio
 - `GET /api/portfolio` - Get portfolio data (requires active subscription)
 - `POST /api/portfolio/seed` - Seed sample portfolio data
+
+### Stock Positions
+- `GET /api/stock-positions` - Get stock holdings (requires active subscription)
+- `POST /api/admin/stock-positions/seed` - Seed sample stock positions (development only)
 
 ## User Flow
 1. Visit home page → Sign up
@@ -106,3 +119,9 @@ The current implementation requires these security enhancements before productio
 - Added comprehensive design system with light/dark modes
 - Security hardening: Removed payment bypass endpoints, protected admin routes
 - Database schema includes Stripe subscription tracking
+- **Stock Positions Feature**: Added detailed stock holdings display with:
+  - Database schema for storing stock positions (ticker, shares, prices)
+  - API endpoints for fetching stock positions (subscription-protected)
+  - Portfolio summary cards showing Total Invested, Current Value, and Total Gain
+  - Individual position cards with gain/loss calculations and proper formatting
+  - Imported real portfolio data: NVDA, MSFT, GOOGL, AMD, PLTR ($78,100 total invested)
