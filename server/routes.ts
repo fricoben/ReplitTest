@@ -123,11 +123,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await storage.updateSubscriptionStatus(user.id, subscription.status);
         }
         
-        const invoice = await stripe.invoices.retrieve(subscription.latest_invoice as string);
+        const invoice = await stripe.invoices.retrieve(subscription.latest_invoice as string, {
+          expand: ['payment_intent'],
+        });
         
+        const paymentIntent = invoice.payment_intent as any;
         res.send({
           subscriptionId: subscription.id,
-          clientSecret: (invoice.payment_intent as any)?.client_secret,
+          clientSecret: paymentIntent?.client_secret,
         });
         return;
       } catch (error) {
@@ -151,32 +154,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Create a product first
-      const product = await stripe.products.create({
-        name: 'Elite Stock Picks Premium',
-        description: 'Monthly subscription to premium stock picks and analysis',
+      // Use existing product ID
+      const PRODUCT_ID = 'prod_TEqv0ZwI85nXqa';
+      
+      // Get or create price for the product
+      const prices = await stripe.prices.list({
+        product: PRODUCT_ID,
+        active: true,
+        limit: 1,
       });
+      
+      let priceId: string;
+      if (prices.data.length > 0) {
+        priceId = prices.data[0].id;
+      } else {
+        // Create a price if none exists
+        const price = await stripe.prices.create({
+          product: PRODUCT_ID,
+          unit_amount: 4900, // $49 in cents
+          currency: 'usd',
+          recurring: { interval: 'month' },
+        });
+        priceId = price.id;
+      }
 
-      // Create subscription - $49/month price
+      // Create subscription using the price
       const subscription = await stripe.subscriptions.create({
         customer: customer.id,
-        items: [{
-          price_data: {
-            currency: 'usd',
-            unit_amount: 4900, // $49 in cents
-            recurring: {
-              interval: 'month',
-            },
-            product: product.id,
-          },
-        }],
+        items: [{ price: priceId }],
         payment_behavior: 'default_incomplete',
         payment_settings: { save_default_payment_method: 'on_subscription' },
         expand: ['latest_invoice.payment_intent'],
-      } as any);
+      });
 
-      // Update user with Stripe info (status will be set by webhook when payment succeeds)
+      // Update user with Stripe info and initial status
       await storage.updateUserStripeInfo(user.id, customer.id, subscription.id);
+      await storage.updateSubscriptionStatus(user.id, subscription.status);
   
       const invoice = subscription.latest_invoice as any;
       res.send({
@@ -186,6 +199,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error('Stripe subscription error:', error);
       return res.status(400).send({ error: { message: error.message } });
+    }
+  });
+
+  // Endpoint to sync subscription status after payment
+  app.post('/api/sync-subscription', isAuthenticated, async (req: any, res) => {
+    const user = await storage.getUser(req.user.id);
+    
+    if (!user || !user.stripeSubscriptionId) {
+      return res.status(404).json({ message: "No subscription found" });
+    }
+
+    try {
+      // Fetch latest subscription status from Stripe
+      const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
+      
+      // Update user's subscription status
+      await storage.updateSubscriptionStatus(user.id, subscription.status);
+      
+      res.json({ 
+        status: subscription.status,
+        message: 'Subscription status synced successfully'
+      });
+    } catch (error: any) {
+      console.error('Error syncing subscription:', error);
+      res.status(500).json({ error: error.message });
     }
   });
 

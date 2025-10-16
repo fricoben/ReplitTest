@@ -42,16 +42,32 @@ function SubscribeForm() {
       });
       setIsProcessing(false);
     } else if (paymentIntent && paymentIntent.status === 'succeeded') {
-      // Payment succeeded - subscription will be activated by Stripe webhook
+      // Payment succeeded - sync subscription status
       toast({
         title: "Payment Successful",
-        description: "Your subscription is being activated...",
+        description: "Activating your subscription...",
       });
       
-      // Wait a moment for webhook to process, then redirect
-      setTimeout(() => {
-        window.location.href = "/dashboard"; // Force reload to get updated session
-      }, 1500);
+      try {
+        // Sync subscription status from Stripe
+        await apiRequest("POST", "/api/sync-subscription", {});
+        
+        // Redirect to dashboard
+        toast({
+          title: "Subscription Active!",
+          description: "Welcome to Elite Stock Picks Premium",
+        });
+        
+        setTimeout(() => {
+          window.location.href = "/dashboard"; // Force reload to get updated subscription status
+        }, 1000);
+      } catch (error) {
+        // Even if sync fails, redirect anyway - webhook will catch up
+        setTimeout(() => {
+          window.location.href = "/dashboard";
+        }, 1500);
+      }
+      setIsProcessing(false);
     }
   };
 
