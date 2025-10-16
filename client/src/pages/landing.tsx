@@ -78,7 +78,7 @@ export default function Landing() {
                 <div className="rounded-lg bg-accent/10 w-12 h-12 flex items-center justify-center mb-6">
                   <BarChart3 className="h-6 w-6 text-accent" />
                 </div>
-                <h3 className="text-xl font-semibold mb-3">Expert Analysis</h3>
+                <h3 className="text-xl font-semibold mb-3">Chad anayliss</h3>
                 <p className="text-muted-foreground">
                   Our team of seasoned analysts provides deep market insights and data-driven recommendations
                 </p>
