@@ -59,7 +59,7 @@ args = "npm run dev"
 waitForPort = 5000
 
 [agent]
-integrations = ["javascript_database:1.0.0", "javascript_stripe:1.0.0", "javascript_log_in_with_replit:1.0.0", "javascript_object_storage:1.0.0"]
+integrations = ["javascript_database:1.0.0", "javascript_stripe:1.0.0", "javascript_log_in_with_replit:1.0.0"]
 
 [objectStorage]
-defaultBucketID = "replit-objstore-2de6101d-196a-42c2-8323-30c86c4b1438"
+defaultBucketID = "replit-objstore-363aa248-c725-47ea-a573-e8e5362f9fe0"
