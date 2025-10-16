@@ -149,6 +149,19 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="py-20 bg-muted/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <img 
+              src="/public-objects/ReLens_thumbnail.png" 
+              alt="ReLens Thumbnail" 
+              className="mx-auto rounded-lg shadow-lg max-w-full h-auto"
+              data-testid="img-relens-thumbnail"
+            />
+          </div>
+        </div>
+      </section>
+
       <footer className="border-t py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center text-sm text-muted-foreground">
