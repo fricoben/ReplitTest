@@ -2,21 +2,22 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { TrendingUp, TrendingDown, BarChart3, LogOut, Lock } from "lucide-react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { TrendingUp, LogOut, DollarSign, Trophy, TrendingDown } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { user, isLoading: userLoading } = useAuth();
-
-  // Fetch portfolio data
-  const { data: portfolioData, isLoading: portfolioLoading } = useQuery({
-    queryKey: ["/api/portfolio"],
-    enabled: !!user,
-  });
 
   // Fetch stock positions
   const { data: stockPositions, isLoading: positionsLoading } = useQuery({
@@ -35,7 +36,7 @@ export default function Dashboard() {
     }
   }, [user, setLocation]);
 
-  if (userLoading) {
+  if (userLoading || positionsLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -58,28 +59,20 @@ export default function Dashboard() {
   }
 
   // Calculate portfolio stats
-  const latestData = portfolioData?.[portfolioData.length - 1];
-  const firstData = portfolioData?.[0];
+  const totalValue = stockPositions?.reduce((sum: number, pos: any) => 
+    sum + parseFloat(pos.currentValue), 0) || 0;
   
-  const portfolioReturn = latestData && firstData
-    ? ((parseFloat(latestData.portfolioValue) - parseFloat(firstData.portfolioValue)) / parseFloat(firstData.portfolioValue) * 100)
-    : 0;
+  const totalCapitalGains = stockPositions?.reduce((sum: number, pos: any) => 
+    sum + parseFloat(pos.unrealizedGain), 0) || 0;
+  
+  // Find biggest winner by percentage gain
+  const biggestWinner = stockPositions?.reduce((max: any, pos: any) => {
+    const gainPercent = parseFloat(pos.unrealizedGainPercent);
+    const maxGainPercent = max ? parseFloat(max.unrealizedGainPercent) : -Infinity;
+    return gainPercent > maxGainPercent ? pos : max;
+  }, null);
 
-  const sp500Return = latestData && firstData
-    ? ((parseFloat(latestData.sp500Value) - parseFloat(firstData.sp500Value)) / parseFloat(firstData.sp500Value) * 100)
-    : 0;
-
-  const outperformance = portfolioReturn - sp500Return;
-
-  // Format data for chart
-  const chartData = portfolioData?.map((item: any) => ({
-    date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    Portfolio: parseFloat(item.portfolioValue),
-    'S&P 500': parseFloat(item.sp500Value),
-    NASDAQ: parseFloat(item.nasdaqValue),
-  })) || [];
-
-  // Display name: firstName lastName, or email, or "User"
+  // Display name
   const displayName = user.firstName && user.lastName 
     ? `${user.firstName} ${user.lastName}`
     : user.email || "User";
@@ -107,269 +100,125 @@ export default function Dashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Portfolio Return</CardTitle>
-              <TrendingUp className="h-4 w-4 text-accent" />
+              <CardTitle className="text-sm font-medium">Total Value</CardTitle>
+              <DollarSign className="h-4 w-4 text-accent" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-accent" data-testid="text-portfolio-return">
-                +{portfolioReturn.toFixed(2)}%
+              <div className="text-3xl font-bold" data-testid="text-total-value">
+                ${totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Since inception</p>
+              <p className="text-xs text-muted-foreground mt-1">Current portfolio value</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">vs S&P 500</CardTitle>
-              {outperformance >= 0 ? (
+              <CardTitle className="text-sm font-medium">Total Capital Gains</CardTitle>
+              {totalCapitalGains >= 0 ? (
                 <TrendingUp className="h-4 w-4 text-accent" />
               ) : (
                 <TrendingDown className="h-4 w-4 text-destructive" />
               )}
             </CardHeader>
             <CardContent>
-              <div className={`text-3xl font-bold ${outperformance >= 0 ? 'text-accent' : 'text-destructive'}`} data-testid="text-outperformance">
-                {outperformance >= 0 ? '+' : ''}{outperformance.toFixed(2)}%
+              <div 
+                className={`text-3xl font-bold ${totalCapitalGains >= 0 ? 'text-accent' : 'text-destructive'}`}
+                data-testid="text-total-gains"
+              >
+                {totalCapitalGains >= 0 ? '+' : ''}${totalCapitalGains.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Outperformance</p>
+              <p className="text-xs text-muted-foreground mt-1">Unrealized gains</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Current Value</CardTitle>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium">Biggest Winner</CardTitle>
+              <Trophy className="h-4 w-4 text-accent" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold" data-testid="text-portfolio-value">
-                ${latestData ? parseFloat(latestData.portfolioValue).toLocaleString() : '0'}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">Portfolio value</p>
+              {biggestWinner ? (
+                <>
+                  <div className="text-3xl font-bold text-accent" data-testid="text-biggest-winner">
+                    {biggestWinner.ticker}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    +{parseFloat(biggestWinner.unrealizedGainPercent).toFixed(2)}% gain
+                  </p>
+                </>
+              ) : (
+                <div className="text-muted-foreground">No data</div>
+              )}
             </CardContent>
           </Card>
         </div>
 
+        {/* Stock Positions Table */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Portfolio Performance</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Track your portfolio performance vs major market indices
-            </p>
+            <CardTitle>Stock Positions</CardTitle>
           </CardHeader>
           <CardContent>
-            {portfolioLoading ? (
-              <div className="h-96 flex items-center justify-center">
-                <div className="text-center">
-                  <div className="animate-spin w-8 h-8 border-4 border-accent border-t-transparent rounded-full mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Loading chart...</p>
-                </div>
-              </div>
-            ) : chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={400}>
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis 
-                    dataKey="date" 
-                    className="text-xs"
-                    tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <YAxis 
-                    className="text-xs"
-                    tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <Tooltip 
-                    contentStyle={{
-                      backgroundColor: 'hsl(var(--card))',
-                      border: '1px solid hsl(var(--border))',
-                      borderRadius: '6px',
-                    }}
-                  />
-                  <Legend />
-                  <Line 
-                    type="monotone" 
-                    dataKey="Portfolio" 
-                    stroke="hsl(var(--accent))" 
-                    strokeWidth={3}
-                    dot={false}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="S&P 500" 
-                    stroke="hsl(var(--primary))" 
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="NASDAQ" 
-                    stroke="hsl(var(--muted-foreground))" 
-                    strokeWidth={2}
-                    dot={false}
-                    strokeDasharray="5 5"
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+            {stockPositions && stockPositions.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Stock</TableHead>
+                    <TableHead>Ticker</TableHead>
+                    <TableHead className="text-right">Shares</TableHead>
+                    <TableHead className="text-right">Avg Entry Price</TableHead>
+                    <TableHead className="text-right">Current Price</TableHead>
+                    <TableHead className="text-right">Invested Capital</TableHead>
+                    <TableHead className="text-right">Current Value</TableHead>
+                    <TableHead className="text-right">Unrealized Gain</TableHead>
+                    <TableHead className="text-right">Gain %</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {stockPositions.map((position: any, index: number) => {
+                    const gainPercent = parseFloat(position.unrealizedGainPercent);
+                    const unrealizedGain = parseFloat(position.unrealizedGain);
+                    const isPositive = unrealizedGain >= 0;
+                    
+                    return (
+                      <TableRow key={index} data-testid={`row-stock-${position.ticker}`}>
+                        <TableCell className="font-medium">{position.stockName}</TableCell>
+                        <TableCell>
+                          <span className="font-mono font-semibold">{position.ticker}</span>
+                        </TableCell>
+                        <TableCell className="text-right">{parseFloat(position.shares).toLocaleString()}</TableCell>
+                        <TableCell className="text-right">
+                          ${parseFloat(position.avgEntryPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          ${parseFloat(position.currentPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          ${parseFloat(position.investedCapital).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          ${parseFloat(position.currentValue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell className={`text-right font-semibold ${isPositive ? 'text-accent' : 'text-destructive'}`}>
+                          {isPositive ? '+' : ''}${unrealizedGain.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell className={`text-right font-semibold ${isPositive ? 'text-accent' : 'text-destructive'}`}>
+                          {isPositive ? '+' : ''}{gainPercent.toFixed(2)}%
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             ) : (
-              <div className="h-96 flex items-center justify-center">
-                <div className="text-center">
-                  <BarChart3 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No portfolio data available</p>
-                </div>
+              <div className="text-center py-8 text-muted-foreground">
+                No stock positions available
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        {stockPositions && stockPositions.length > 0 && (
-          <div className="mt-8 space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">Current Holdings</h2>
-              <span className="text-sm text-muted-foreground">
-                {stockPositions.length} positions
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold" data-testid="text-total-invested">
-                    ${stockPositions.reduce((sum: number, pos: any) => 
-                      sum + (parseFloat(pos.shares) * parseFloat(pos.avgEntryPrice)), 0
-                    ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">Capital deployed</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Current Value</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold" data-testid="text-current-value">
-                    ${stockPositions.reduce((sum: number, pos: any) => 
-                      sum + (parseFloat(pos.shares) * parseFloat(pos.currentPrice)), 0
-                    ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">Market value</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Gain</CardTitle>
-                  {(() => {
-                    const invested = stockPositions.reduce((sum: number, pos: any) => 
-                      sum + (parseFloat(pos.shares) * parseFloat(pos.avgEntryPrice)), 0
-                    );
-                    const current = stockPositions.reduce((sum: number, pos: any) => 
-                      sum + (parseFloat(pos.shares) * parseFloat(pos.currentPrice)), 0
-                    );
-                    const gain = current - invested;
-                    return gain >= 0 ? (
-                      <TrendingUp className="h-4 w-4 text-accent" />
-                    ) : (
-                      <TrendingDown className="h-4 w-4 text-destructive" />
-                    );
-                  })()}
-                </CardHeader>
-                <CardContent>
-                  {(() => {
-                    const invested = stockPositions.reduce((sum: number, pos: any) => 
-                      sum + (parseFloat(pos.shares) * parseFloat(pos.avgEntryPrice)), 0
-                    );
-                    const current = stockPositions.reduce((sum: number, pos: any) => 
-                      sum + (parseFloat(pos.shares) * parseFloat(pos.currentPrice)), 0
-                    );
-                    const gain = current - invested;
-                    const gainPercent = (gain / invested) * 100;
-                    return (
-                      <>
-                        <div className={`text-3xl font-bold ${gain >= 0 ? 'text-accent' : 'text-destructive'}`} data-testid="text-total-gain">
-                          {gain >= 0 ? '+' : ''}${gain.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {gainPercent >= 0 ? '+' : ''}{gainPercent.toFixed(2)}% return
-                        </p>
-                      </>
-                    );
-                  })()}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {stockPositions.map((position: any, index: number) => {
-                const invested = parseFloat(position.shares) * parseFloat(position.avgEntryPrice);
-                const currentValue = parseFloat(position.shares) * parseFloat(position.currentPrice);
-                const gain = currentValue - invested;
-                const gainPercent = (gain / invested) * 100;
-
-                return (
-                  <Card key={index} className="hover-elevate" data-testid={`card-position-${position.ticker}`}>
-                    <CardHeader className="pb-3">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <CardTitle className="text-lg">{position.ticker}</CardTitle>
-                          <p className="text-sm text-muted-foreground mt-1">{position.stockName}</p>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-sm font-medium">${parseFloat(position.currentPrice).toLocaleString()}</div>
-                          <div className={`text-xs ${gainPercent >= 0 ? 'text-accent' : 'text-destructive'}`}>
-                            {gainPercent >= 0 ? '+' : ''}{gainPercent.toFixed(2)}%
-                          </div>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Shares:</span>
-                        <span className="font-medium">{parseFloat(position.shares)}</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Avg Entry:</span>
-                        <span className="font-medium">${parseFloat(position.avgEntryPrice).toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Position Value:</span>
-                        <span className="font-medium">${currentValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      </div>
-                      <div className="flex justify-between text-sm pt-2 border-t">
-                        <span className="text-muted-foreground">Unrealized Gain:</span>
-                        <span className={`font-semibold ${gain >= 0 ? 'text-accent' : 'text-destructive'}`}>
-                          {gain >= 0 ? '+' : ''}${gain.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <Card className="mt-8 border-accent/20">
-          <CardContent className="flex items-center justify-between p-6">
-            <div className="flex items-center gap-3">
-              <div className="rounded-full bg-accent/10 p-2">
-                <Lock className="h-5 w-5 text-accent" />
-              </div>
-              <div>
-                <div className="font-semibold">Premium Member</div>
-                <div className="text-sm text-muted-foreground">
-                  Active subscription • $49/month
-                </div>
-              </div>
-            </div>
-            <Button variant="outline" data-testid="button-manage-subscription">
-              Manage Subscription
-            </Button>
           </CardContent>
         </Card>
       </main>
