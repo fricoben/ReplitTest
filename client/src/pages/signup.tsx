@@ -7,7 +7,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { TrendingUp } from "lucide-react";
 
@@ -43,6 +43,9 @@ export default function Signup() {
       const response = await apiRequest("POST", "/api/auth/register", signupData);
       
       if (response.ok) {
+        // Invalidate auth query so useAuth knows we're logged in
+        await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+        
         toast({
           title: "Account created!",
           description: "Welcome to Elite Stock Picks. Redirecting...",
