@@ -151,6 +151,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Create a product first
+      const product = await stripe.products.create({
+        name: 'Elite Stock Picks Premium',
+        description: 'Monthly subscription to premium stock picks and analysis',
+      });
+
       // Create subscription - $49/month price
       const subscription = await stripe.subscriptions.create({
         customer: customer.id,
@@ -161,10 +167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             recurring: {
               interval: 'month',
             },
-            product_data: {
-              name: 'Elite Stock Picks Premium',
-              description: 'Monthly subscription to premium stock picks and analysis',
-            },
+            product: product.id,
           },
         }],
         payment_behavior: 'default_incomplete',
