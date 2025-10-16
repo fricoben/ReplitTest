@@ -143,3 +143,10 @@ The current implementation requires these security enhancements before productio
   - Updated subscription flow to immediately update status when payment succeeds
   - Frontend now calls sync endpoint after successful payment for instant access
   - Subscription verification checks for product ID `prod_TEqv0ZwI85nXqa` specifically
+- **Dashboard Redesign** (October 16, 2025):
+  - Updated stock positions schema to match CSV structure with computed fields
+  - Added investedCapital, currentValue, unrealizedGain, unrealizedGainPercent to database
+  - Replaced portfolio performance chart with stock positions table
+  - New dashboard shows 3 summary cards: Total Value, Total Capital Gains, Biggest Winner
+  - Stock table displays all CSV columns: Stock, Ticker, Shares, Prices, Capital, Value, Gains
+  - Portfolio data: NVDA, MSFT, GOOGL, AMD, PLTR ($97,670 total value, +$19,570 gains)
