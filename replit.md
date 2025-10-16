@@ -62,6 +62,10 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 - `GET /api/stock-positions` - Get stock holdings (requires active subscription)
 - `POST /api/admin/stock-positions/seed` - Seed sample stock positions (development only)
 
+### Object Storage
+- `GET /public-objects/:filePath(*)` - Serve public assets from Replit Object Storage
+- `POST /api/admin/upload-image` - Upload image to object storage (development only)
+
 ## User Flow
 1. Visit home page → Sign up
 2. Redirected to dashboard (no subscription)
@@ -80,6 +84,7 @@ A full-stack subscription-based platform for premium stock picks and portfolio t
 - `SESSION_SECRET`: Session encryption key (for express-session)
 - `STRIPE_SECRET_KEY`: Stripe secret key
 - `VITE_STRIPE_PUBLIC_KEY`: Stripe public key (frontend)
+- `PUBLIC_OBJECT_SEARCH_PATHS`: Replit Object Storage bucket path for public assets
 
 ## Authentication Implementation
 - **Strategy**: Passport.js with passport-local strategy
@@ -155,3 +160,8 @@ The current implementation requires these security enhancements before productio
   - Logout now properly redirects to home page (/) after clearing session
   - Updated 404 page to use semantic color tokens (text-card-foreground) for proper contrast
   - 404 page title now displays with white/light text on dark card background
+- **Replit Object Storage Integration** (October 16, 2025):
+  - Integrated Replit Object Storage for serving public assets (images)
+  - Added ReLens thumbnail image to object storage bucket
+  - Created admin upload endpoint for managing storage assets
+  - Landing page now displays promotional image from object storage
