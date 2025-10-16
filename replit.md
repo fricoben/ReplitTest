@@ -150,3 +150,8 @@ The current implementation requires these security enhancements before productio
   - New dashboard shows 3 summary cards: Total Value, Total Capital Gains, Biggest Winner
   - Stock table displays all CSV columns: Stock, Ticker, Shares, Prices, Capital, Value, Gains
   - Portfolio data: NVDA, MSFT, GOOGL, AMD, PLTR ($97,670 total value, +$19,570 gains)
+- **Logout & UI Fixes** (October 16, 2025):
+  - Fixed logout flow to use POST /api/auth/logout instead of OIDC logout endpoint
+  - Logout now properly redirects to home page (/) after clearing session
+  - Updated 404 page to use semantic color tokens (text-card-foreground) for proper contrast
+  - 404 page title now displays with white/light text on dark card background
