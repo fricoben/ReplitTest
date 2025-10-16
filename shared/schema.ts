@@ -31,6 +31,10 @@ export const stockPositions = pgTable("stock_positions", {
   shares: decimal("shares", { precision: 12, scale: 4 }).notNull(),
   avgEntryPrice: decimal("avg_entry_price", { precision: 12, scale: 2 }).notNull(),
   currentPrice: decimal("current_price", { precision: 12, scale: 2 }).notNull(),
+  investedCapital: decimal("invested_capital", { precision: 12, scale: 2 }).notNull(),
+  currentValue: decimal("current_value", { precision: 12, scale: 2 }).notNull(),
+  unrealizedGain: decimal("unrealized_gain", { precision: 12, scale: 2 }).notNull(),
+  unrealizedGainPercent: decimal("unrealized_gain_percent", { precision: 12, scale: 2 }).notNull(),
 });
 
 // User types

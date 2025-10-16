@@ -314,11 +314,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Seed stock positions from CSV data
         const positions = [
-          { stockName: "NVIDIA", ticker: "NVDA", shares: "50", avgEntryPrice: "850.00", currentPrice: "1130.00" },
-          { stockName: "Microsoft", ticker: "MSFT", shares: "30", avgEntryPrice: "420.00", currentPrice: "455.00" },
-          { stockName: "Alphabet", ticker: "GOOGL", shares: "40", avgEntryPrice: "135.00", currentPrice: "168.00" },
-          { stockName: "AMD", ticker: "AMD", shares: "80", avgEntryPrice: "165.00", currentPrice: "185.00" },
-          { stockName: "Palantir", ticker: "PLTR", shares: "200", avgEntryPrice: "22.00", currentPrice: "30.00" },
+          { 
+            stockName: "NVIDIA", ticker: "NVDA", shares: "50", avgEntryPrice: "850.00", currentPrice: "1130.00",
+            investedCapital: "42500.00", currentValue: "56500.00", unrealizedGain: "14000.00", unrealizedGainPercent: "32.94"
+          },
+          { 
+            stockName: "Microsoft", ticker: "MSFT", shares: "30", avgEntryPrice: "420.00", currentPrice: "455.00",
+            investedCapital: "12600.00", currentValue: "13650.00", unrealizedGain: "1050.00", unrealizedGainPercent: "8.33"
+          },
+          { 
+            stockName: "Alphabet", ticker: "GOOGL", shares: "40", avgEntryPrice: "135.00", currentPrice: "168.00",
+            investedCapital: "5400.00", currentValue: "6720.00", unrealizedGain: "1320.00", unrealizedGainPercent: "24.44"
+          },
+          { 
+            stockName: "AMD", ticker: "AMD", shares: "80", avgEntryPrice: "165.00", currentPrice: "185.00",
+            investedCapital: "13200.00", currentValue: "14800.00", unrealizedGain: "1600.00", unrealizedGainPercent: "12.12"
+          },
+          { 
+            stockName: "Palantir", ticker: "PLTR", shares: "200", avgEntryPrice: "22.00", currentPrice: "30.00",
+            investedCapital: "4400.00", currentValue: "6000.00", unrealizedGain: "1600.00", unrealizedGainPercent: "36.36"
+          },
         ];
 
         for (const position of positions) {
