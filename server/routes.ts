@@ -395,6 +395,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }
 
+  // Admin endpoint to upload file to object storage
+  app.post("/api/admin/upload-image", async (req, res) => {
+    try {
+      const { readFileSync } = await import("fs");
+      const path = await import("path");
+      
+      const bucketName = process.env.PUBLIC_OBJECT_SEARCH_PATHS || "replit-objstore-2de6101d-196a-42c2-8323-30c86c4b1438";
+      const fileName = "ReLens_thumbnail.png";
+      const filePath = path.join(process.cwd(), "attached_assets", "ReLens_thumnail_1760595063030.png");
+      
+      const { objectStorageClient } = await import("./objectStorage");
+      const bucket = objectStorageClient.bucket(bucketName);
+      const fileBuffer = readFileSync(filePath);
+      
+      const file = bucket.file(fileName);
+      await file.save(fileBuffer, {
+        metadata: {
+          contentType: "image/png",
+        },
+      });
+
+      res.json({ 
+        success: true, 
+        message: `File uploaded successfully`,
+        url: `/public-objects/${fileName}`
+      });
+    } catch (error: any) {
+      console.error("Error uploading file:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Public object storage endpoint - serves public assets from object storage
   app.get("/public-objects/:filePath(*)", async (req, res) => {
     const filePath = req.params.filePath;
