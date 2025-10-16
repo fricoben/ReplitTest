@@ -165,12 +165,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               name: 'Elite Stock Picks Premium',
               description: 'Monthly subscription to premium stock picks and analysis',
             },
-          } as any,
+          },
         }],
         payment_behavior: 'default_incomplete',
         payment_settings: { save_default_payment_method: 'on_subscription' },
         expand: ['latest_invoice.payment_intent'],
-      });
+      } as any);
 
       // Update user with Stripe info (status will be set by webhook when payment succeeds)
       await storage.updateUserStripeInfo(user.id, customer.id, subscription.id);
@@ -181,6 +181,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clientSecret: invoice.payment_intent.client_secret,
       });
     } catch (error: any) {
+      console.error('Stripe subscription error:', error);
       return res.status(400).send({ error: { message: error.message } });
     }
   });
